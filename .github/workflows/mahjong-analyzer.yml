@@ -2,7 +2,9 @@ name: Analyze uploaded replay data
 on:
   push:
     paths:
-      - "mahjong-analyzer/**"
+      - "mahjong-analyzer/analyzer.py"
+      - "mahjong-analyzer/test_analyzer.py"
+      - "mahjong-analyzer/input/replays.*"
       - ".github/workflows/mahjong-analyzer.yml"
   workflow_dispatch:
     inputs:
