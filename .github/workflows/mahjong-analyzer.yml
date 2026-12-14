@@ -35,9 +35,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Run unit tests
-        working-directory: mahjong-analyzer
-        run: python -m unittest -v
+      - name: Run code checks
+        run: |
+          python -m py_compile mahjong-analyzer/analyzer.py
+          node --check mahjong-analyzer/fetch_replays.js
+          cd mahjong-analyzer && python -m unittest -v
       - name: Fetch recent matches from Mahjong Soul (optional)
         env:
           MAJSOUL_ACCESS_TOKEN: ${{ secrets.MAJSOUL_ACCESS_TOKEN }}
