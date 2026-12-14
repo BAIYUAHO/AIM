@@ -4,6 +4,7 @@ on:
     paths:
       - "mahjong-analyzer/analyzer.py"
       - "mahjong-analyzer/test_analyzer.py"
+      - "mahjong-analyzer/fetch_replays.js"
       - "mahjong-analyzer/input/replays.*"
       - ".github/workflows/mahjong-analyzer.yml"
   workflow_dispatch:
@@ -12,9 +13,13 @@ on:
         description: "Mahjong Soul account ID"
         required: true
         default: "8475991"
-      input_path:
-        description: "Replay JSON/JSONL/ZIP path under mahjong-analyzer/input/"
+      days_back:
+        description: "Fetch matches from the last N days"
         required: true
+        default: "14"
+      input_path:
+        description: "Optional manual replay JSON/JSONL/ZIP path"
+        required: false
         default: "mahjong-analyzer/input/replays.zip"
 permissions:
   contents: read
@@ -27,29 +32,64 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
       - name: Run unit tests
         working-directory: mahjong-analyzer
         run: python -m unittest -v
+      - name: Fetch recent matches from Mahjong Soul (optional)
+        env:
+          MAJSOUL_ACCESS_TOKEN: ${{ secrets.MAJSOUL_ACCESS_TOKEN }}
+          MAJSOUL_OAUTH_TYPE: ${{ secrets.MAJSOUL_OAUTH_TYPE }}
+          ACCOUNT_ID: ${{ github.event.inputs.account_id }}
+          DAYS_BACK: ${{ github.event.inputs.days_back }}
+        shell: bash
+        run: |
+          if [ -z "$MAJSOUL_ACCESS_TOKEN" ]; then
+            echo "MAJSOUL_ACCESS_TOKEN is not configured; will use an uploaded replay file if present."
+            exit 0
+          fi
+          if [ -z "$ACCOUNT_ID" ]; then ACCOUNT_ID="8475991"; fi
+          if [ -z "$DAYS_BACK" ]; then DAYS_BACK="14"; fi
+          mkdir -p /tmp/majsoul-runtime/.cache
+          curl -fsSL "https://raw.githubusercontent.com/SAPikachu/amae-koromo-scripts/d375252fefd2bb6b1cca82b409b7a1abcf155197/majsoul.js" -o /tmp/majsoul-runtime/majsoul.js
+          cat > /tmp/majsoul-runtime/env.js <<'EOF'
+          module.exports = {
+            URL_BASE: "https://game.maj-soul.com/1/",
+            ACCESS_TOKEN: process.env.MAJSOUL_ACCESS_TOKEN || "",
+            PREFERRED_SERVER: "",
+            OAUTH_TYPE: process.env.MAJSOUL_OAUTH_TYPE || "0"
+          };
+          EOF
+          sed -i 's/console.error("Token invalidated:", accessToken, "code:",/console.error("Token invalidated (token redacted)", "code:",/' /tmp/majsoul-runtime/majsoul.js
+          npm install --prefix /tmp/majsoul-runtime --no-save --no-audit --no-fund protobufjs@6.11.4 ws@8.18.0 request-promise@4.2.6 tough-cookie-file-store@2.0.3 uuid@3.4.0
+          MAJSOUL_LIB="/tmp/majsoul-runtime/majsoul.js" ACCOUNT_ID="$ACCOUNT_ID" DAYS_BACK="$DAYS_BACK" node mahjong-analyzer/fetch_replays.js
       - name: Select replay input
         id: input
         shell: bash
         run: |
           FILE="${{ github.event.inputs.input_path }}"
           ACCOUNT_ID="${{ github.event.inputs.account_id }}"
-          if [ -z "$FILE" ]; then
+          if [ -f "mahjong-analyzer/input/replays.json" ]; then
+            FILE="mahjong-analyzer/input/replays.json"
+          elif [ -z "$FILE" ] || [ ! -f "$FILE" ]; then
             FILE="$(python -c "from pathlib import Path; p=sorted(list(Path('mahjong-analyzer/input').glob('*.json')) + list(Path('mahjong-analyzer/input').glob('*.jsonl')) + list(Path('mahjong-analyzer/input').glob('*.zip'))); print(p[0] if p else '')")"
           fi
           if [ -z "$ACCOUNT_ID" ]; then ACCOUNT_ID="8475991"; fi
           if [ -z "$FILE" ] || [ ! -f "$FILE" ]; then
-            echo "No replay JSON/JSONL/ZIP file found in mahjong-analyzer/input/."
-            exit 1
+            echo "No replay file available. Add a replay export or configure the MAJSOUL_ACCESS_TOKEN secret."
+            echo "path=" >> "$GITHUB_OUTPUT"
+          else
+            echo "path=$FILE" >> "$GITHUB_OUTPUT"
           fi
-          echo "path=$FILE" >> "$GITHUB_OUTPUT"
           echo "account_id=$ACCOUNT_ID" >> "$GITHUB_OUTPUT"
       - name: Analyze replay export
+        if: steps.input.outputs.path != ''
         run: |
           python mahjong-analyzer/analyzer.py "${{ steps.input.outputs.path }}" --account-id "${{ steps.input.outputs.account_id }}" --out mahjong-analyzer/output
       - name: Upload report
+        if: steps.input.outputs.path != ''
         uses: actions/upload-artifact@v4
         with:
           name: mahjong-analysis
