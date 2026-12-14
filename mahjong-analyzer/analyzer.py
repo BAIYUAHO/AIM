@@ -12,8 +12,11 @@ def tile_index(tile: str) -> int:
     tile = str(tile).strip()
     if tile in HONORS:
         return HONORS[tile]
-    if len(tile) == 2 and tile[0] in "123456789" and tile[1] in SUITS:
-        return SUITS.index(tile[1]) * 9 + int(tile[0]) - 1
+    if len(tile) == 2 and tile[0] in "0123456789" and tile[1] in SUITS:
+        number = 5 if tile[0] == "0" else int(tile[0])
+        return SUITS.index(tile[1]) * 9 + number - 1
+    if len(tile) == 2 and tile[0] in "1234567" and tile[1] == "z":
+        return 26 + int(tile[0])
     raise ValueError(f"Unsupported tile: {tile!r}")
 
 def counts_from_hand(hand):
@@ -126,14 +129,72 @@ def parse_text(raw, source):
         return games
     return extract_games(json.loads(raw))
 
+def _get(obj, *names, default=None):
+    for name in names:
+        if isinstance(obj, dict) and name in obj:
+            return obj[name]
+    return default
+
+def _time_string(value):
+    if isinstance(value, (int, float)):
+        from datetime import datetime, timezone, timedelta
+        return datetime.fromtimestamp(value, timezone.utc).astimezone(
+            timezone(timedelta(hours=8))
+        ).isoformat(timespec="seconds")
+    return str(value or "")
+
+def _native_record_to_games(obj):
+    """Adapt decoded Mahjong Soul replay JSON (head + details/actions) to normalized games."""
+    head = obj.get("head") or {}
+    accounts = _get(head, "accounts", default=[]) or []
+    seat_by_account = {}
+    for account in accounts:
+        aid = _get(account, "account_id", "accountId")
+        seat = _get(account, "seat")
+        if aid is not None and seat is not None:
+            seat_by_account[str(aid)] = int(seat)
+    actions = obj.get("details") or obj.get("actions")
+    if actions is None and isinstance(obj.get("data"), dict):
+        actions = obj["data"].get("details") or obj["data"].get("actions") or obj["data"].get("records")
+    if not isinstance(actions, list):
+        raise ValueError("Decoded replay envelope needs a details/actions list.")
+    start = _time_string(_get(head, "start_time", "startTime", default=""))
+    uuid = _get(head, "uuid", default="")
+    games = []
+    for action in actions:
+        name = str(_get(action, "name", default=""))
+        if not name.endswith("RecordNewRound"):
+            continue
+        data = _get(action, "data", default={}) or {}
+        for account_id, seat in seat_by_account.items():
+            if account_id != "8475991":
+                continue
+            hand = _get(data, f"tiles{seat}", default=[])
+            if isinstance(hand, list) and len(hand) in (13, 14):
+                games.append({
+                    "uuid": uuid,
+                    "start_time": start,
+                    "players": [{
+                        "account_id": int(account_id),
+                        "seat": seat,
+                        "starting_hand": hand,
+                    }],
+                })
+    return games
+
 def extract_games(obj):
     if isinstance(obj, list):
-        return obj
+        result = []
+        for item in obj:
+            result.extend(extract_games(item))
+        return result
     if isinstance(obj, dict) and isinstance(obj.get("games"), list):
         return obj["games"]
     if isinstance(obj, dict) and ("starting_hand" in obj or "startingHand" in obj):
         return [obj]
-    raise ValueError("Unknown input schema; expected {games:[...]} or a game record.")
+    if isinstance(obj, dict) and "head" in obj:
+        return _native_record_to_games(obj)
+    raise ValueError("Unknown input schema; expected normalized games or decoded Mahjong Soul head/details JSON.")
 
 def load_records(path):
     if path.suffix.lower() == ".zip":
@@ -156,19 +217,33 @@ def analyze(input_path, account_id, out_dir):
             if pid != str(account_id) and not (len(players) == 1 and not pid):
                 continue
             hand = player.get("starting_hand") or player.get("startingHand")
-            if not isinstance(hand, list) or len(hand) != 13:
-                warnings.append(f"{game.get('uuid', 'unknown')}: expected a 13-tile starting hand")
+            if not isinstance(hand, list) or len(hand) not in (13, 14):
+                warnings.append(f"{game.get('uuid', 'unknown')}: expected a 13- or 14-tile opening hand")
                 continue
             try:
                 counts = counts_from_hand(hand)
-                sh = shanten(counts)
-                ukeire, tiles = theoretical_ukeire(counts, sh)
+                best_discard = ""
+                if len(hand) == 14:
+                    candidates = []
+                    for i, tile in enumerate(hand):
+                        trial_hand = hand[:i] + hand[i+1:]
+                        trial_counts = counts_from_hand(trial_hand)
+                        trial_shanten = shanten(trial_counts)
+                        trial_ukeire, trial_tiles = theoretical_ukeire(trial_counts, trial_shanten)
+                        candidates.append((trial_shanten, -trial_ukeire, tile, trial_counts, trial_tiles, trial_ukeire))
+                    chosen = min(candidates, key=lambda x: (x[0], x[1]))
+                    sh, _, best_discard, counts, tiles, ukeire = chosen
+                else:
+                    sh = shanten(counts)
+                    ukeire, tiles = theoretical_ukeire(counts, sh)
                 pairs, triplets, isolated = shape_metrics(counts)
                 rows.append({
                     "uuid": game.get("uuid", ""),
                     "start_time": start,
                     "date": str(start)[:10],
                     "seat": player.get("seat", player.get("seatWind", "")),
+                    "opening_tiles": len(hand),
+                    "best_first_discard": best_discard,
                     "starting_hand": " ".join(hand),
                     "shanten": sh,
                     "theoretical_improving_copies": ukeire,
@@ -179,7 +254,7 @@ def analyze(input_path, account_id, out_dir):
                 })
             except Exception as exc:
                 warnings.append(f"{game.get('uuid', 'unknown')}: {exc}")
-    fields = ["uuid","start_time","date","seat","starting_hand","shanten",
+    fields = ["uuid","start_time","date","seat","opening_tiles","best_first_discard","starting_hand","shanten",
               "theoretical_improving_copies","improving_tiles","pairs","triplets","isolated_tiles"]
     with (out_dir / "games.csv").open("w", newline="", encoding="utf-8-sig") as f:
         writer = csv.DictWriter(f, fieldnames=fields); writer.writeheader(); writer.writerows(rows)
