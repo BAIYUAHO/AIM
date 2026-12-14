@@ -40,8 +40,19 @@ Tile notation: `1m..9m` = characters, `1p..9p` = circles, `1s..9s` = bamboo, `E/
 3. Commit the upload. GitHub Actions starts automatically.
 4. Open **Actions**, select the latest **Analyze uploaded replay data** run, and download the `mahjong-analysis` artifact.
 
+## Optional automatic account retrieval
+
+The workflow can fetch your recent four-player match replays directly from your own Mahjong Soul account when a valid session access token is stored as a GitHub Actions secret.
+
+1. In the repository, open **Settings → Secrets and variables → Actions**.
+2. Add a repository secret named `MAJSOUL_ACCESS_TOKEN` containing your own Mahjong Soul access token.
+3. If your login provider requires a non-default OAuth type, add `MAJSOUL_OAUTH_TYPE` with the provider type number.
+4. Open **Actions → Analyze uploaded replay data → Run workflow** and choose the account ID and number of days.
+
+Do not paste the token into ChatGPT, issues, commit messages, source files, or workflow inputs. The workflow reads it from the encrypted secret, redacts it from errors, and does not save it in the output. The token-acquisition step depends on the account's login method; if you cannot obtain it safely on your phone, use a replay export instead. The exporter uses the upstream `SAPikachu/amae-koromo-scripts` WebSocket client pinned to a fixed commit and waits one second between replay-detail requests.
+
 ## Output
-- `games.csv`: one row per game.
+- `games.csv`: one row per match.
 - `daily_summary.csv`: date-level comparison.
 - `report.md`: readable summary and data-quality warnings.
 
