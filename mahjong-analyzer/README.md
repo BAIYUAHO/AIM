@@ -36,7 +36,7 @@ Tile notation: `1m..9m` = characters, `1p..9p` = circles, `1s..9s` = bamboo, `E/
 
 ## Run from a phone
 1. Open the repository on GitHub in your phone browser.
-2. Add your replay export under `mahjong-analyzer/input/` (for example `replays.zip`) using **Add file → Upload files**.
+2. Add your replay export as `replays.zip` (or `replays.json`) under `mahjong-analyzer/input/` using **Add file → Upload files**.
 3. Commit the upload. GitHub Actions starts automatically.
 4. Open **Actions**, select the latest **Analyze uploaded replay data** run, and download the `mahjong-analysis` artifact.
 
