@@ -1,32 +1,24 @@
 # Mahjong Soul Batch Analyzer
 
-A mobile-friendly, GitHub Actions based analysis pipeline for Mahjong Soul replay exports.
+Mobile-friendly GitHub Actions pipeline for analyzing Mahjong Soul replay exports.
 
-## What it does
-- Accepts a ZIP/JSON/JSONL archive of replay data exported by the player.
-- Normalizes the replay list and player starting hands.
-- Calculates exact shanten with a standard four-player Riichi Mahjong hand calculator.
-- Reports starting-hand structure: pairs, sequences/ryanmen/kanchan/penchan candidates, isolated tiles and tile distribution.
-- Compares date ranges (for example 2026-12-13 vs 2026-12-14) without treating match results as evidence of starting-hand quality.
+## What this project currently supports
+- Import a ZIP containing JSON/JSONL files, or a single JSON/JSONL file.
+- Analyze normalized records containing the player's 13-tile starting hand.
+- Calculate standard / seven-pairs / thirteen-orphans shanten.
+- Calculate theoretical improving tile copies (not live-wall ukeire).
+- Compare daily starting-hand metrics and export CSV + Markdown reports.
 
-## Current limitation
-This repository does **not** bypass Mahjong Soul login, CAPTCHA, rate limits, or private APIs. The official account authorization and replay acquisition need a user-controlled, supported export or browser session. Never put passwords, cookies, access tokens, or private replay links in source code or commit history.
+## Important acquisition limitation
+This project does not log in to Mahjong Soul, scrape private account data, bypass CAPTCHA, or evade rate limits. The Mahjong Soul record-list API requires an authenticated session/token. The Amae-Koromo public record endpoint has returned HTTP 429 in prior tests. We will only add an authenticated acquisition path if it can be done through a user-controlled, supported authorization flow. Never commit passwords, cookies, access tokens, or private account data.
 
-## Run from a phone
-1. Open this repository on GitHub.
-2. Go to **Actions**.
-3. Choose **Analyze uploaded replay data**.
-4. Upload a ZIP, JSON, or JSONL replay export using the workflow's manual input (where supported) or add it under `input/` and commit it.
-5. Download the `mahjong-analysis` artifact.
-
-## Accepted normalized input
-The first version supports a normalized JSON structure:
-
+## Input format (normalized JSON)
+The first adapter expects this structure:
 ```json
 {
   "games": [
     {
-      "uuid": "optional-id",
+      "uuid": "optional-game-id",
       "start_time": "2026-12-14T09:26:00+08:00",
       "players": [
         {
@@ -40,12 +32,18 @@ The first version supports a normalized JSON structure:
 }
 ```
 
-If your replay export uses another schema, add a sample file with private identifiers removed and update the adapter. The analyzer intentionally flags unknown or incomplete records rather than inventing missing tiles.
+Tile notation: `1m..9m` = characters, `1p..9p` = circles, `1s..9s` = bamboo, `E/S/W/N` = winds, `P/F/C` = dragons.
+
+## Run from a phone
+1. Open the repository on GitHub.
+2. Go to **Actions** → **Analyze uploaded replay data** → **Run workflow**.
+3. Before running, add your replay export under `mahjong-analyzer/input/` (for example `replays.zip`) using GitHub's mobile web interface.
+4. Download the `mahjong-analysis` artifact from the completed run.
 
 ## Output
-- `games.csv`: one row per analyzed game.
+- `games.csv`: one row per game.
 - `daily_summary.csv`: date-level comparison.
 - `report.md`: readable summary and data-quality warnings.
 
-## Metrics
-Exact shanten uses tile counts. Structural metrics are descriptive; wait/ukeire estimates require visible wall/dead-wall information and are not inferred from a starting hand alone. This avoids overstating precision.
+## Metric interpretation
+Starting-hand quality should be compared using shanten, improving tile copies, hand shape, seat, and a sufficiently large sample. Theoretical improving copies count tiles remaining in a four-copy set after subtracting the player's hand; they are not actual live-wall ukeire because discards, melds, and dead-wall information are not included. Match placement is not used as evidence of initial hand quality.
