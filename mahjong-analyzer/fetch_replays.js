@@ -58,9 +58,26 @@ function firstRound(root, gameBytes) {
   }
   throw new Error("No RecordNewRound found in replay.");
 }
+async function ensureClientDefinition() {
+  const base = "https://game.maj-soul.com/1/";
+  const versionResponse = await fetch(base + "version.json");
+  if (!versionResponse.ok) throw new Error("Could not read Mahjong Soul client version.");
+  const versionInfo = await versionResponse.json();
+  const resourceResponse = await fetch(base + "resversion" + versionInfo.version + ".json");
+  if (!resourceResponse.ok) throw new Error("Could not read Mahjong Soul resource manifest.");
+  const resources = await resourceResponse.json();
+  const prefix = resources.res["res/proto/liqi.json"].prefix;
+  const definitionResponse = await fetch(base + prefix + "/res/proto/liqi.json");
+  if (!definitionResponse.ok) throw new Error("Could not download Mahjong Soul protocol definition.");
+  const definition = await definitionResponse.json();
+  const target = path.join(path.dirname(process.env.MAJSOUL_LIB), "liqi.json");
+  fs.writeFileSync(target, JSON.stringify(definition), "utf8");
+}
+
 async function main() {
   const accessToken = process.env.MAJSOUL_ACCESS_TOKEN;
   if (!accessToken) throw new Error("MAJSOUL_ACCESS_TOKEN secret is not configured.");
+  await ensureClientDefinition();
   const conn = await createMajsoulConnection(accessToken);
   try {
     const { dataDefinition } = await fetchLatestDataDefinition();
@@ -95,6 +112,7 @@ async function main() {
       });
       const head = detail.head || record;
       const accounts = value(head, "accounts") || [];
+      if (accounts.length !== 4) continue;
       if (!accounts.some((a) => String(value(a, "account_id", "accountId")) === ACCOUNT_ID)) {
         continue;
       }
