@@ -1,5 +1,9 @@
 name: Analyze uploaded replay data
 on:
+  push:
+    paths:
+      - "mahjong-analyzer/input/**"
+      - ".github/workflows/mahjong-analyzer.yml"
   workflow_dispatch:
     inputs:
       account_id:
@@ -7,7 +11,7 @@ on:
         required: true
         default: "8475991"
       input_path:
-        description: "Replay JSON/JSONL/ZIP path committed under mahjong-analyzer/input/"
+        description: "Replay JSON/JSONL/ZIP path under mahjong-analyzer/input/"
         required: true
         default: "mahjong-analyzer/input/replays.zip"
 permissions:
@@ -24,9 +28,21 @@ jobs:
       - name: Run unit tests
         working-directory: mahjong-analyzer
         run: python -m unittest -v
+      - name: Select replay input
+        id: input
+        shell: bash
+        run: |
+          FILE="${{ github.event.inputs.input_path }}"
+          if [ -z "$FILE" ]; then FILE="mahjong-analyzer/input/replays.zip"; fi
+          if [ ! -f "$FILE" ]; then
+            echo "Input file not found: $FILE"
+            echo "Upload a replay JSON/JSONL/ZIP file to mahjong-analyzer/input/."
+            exit 1
+          fi
+          echo "path=$FILE" >> "$GITHUB_OUTPUT"
       - name: Analyze replay export
         run: |
-          python mahjong-analyzer/analyzer.py "${{ github.event.inputs.input_path }}" --account-id "${{ github.event.inputs.account_id }}" --out mahjong-analyzer/output
+          python mahjong-analyzer/analyzer.py "${{ steps.input.outputs.path }}" --account-id "${{ github.event.inputs.account_id || '8475991' }}" --out mahjong-analyzer/output
       - name: Upload report
         uses: actions/upload-artifact@v4
         with:
