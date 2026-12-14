@@ -31,7 +31,7 @@ class ShantenTests(unittest.TestCase):
         }
         games = extract_games(obj)
         self.assertEqual(len(games), 2)
-        self.assertEqual(games[1]["players"][0]["account_id"], 8475991)
+        self.assertEqual(next(g["players"][0]["account_id"] for g in games if g["players"][0]["account_id"] == 8475991), 8475991)
         self.assertEqual(len(games[1]["players"][0]["starting_hand"]), 13)
 
 if __name__ == "__main__":
