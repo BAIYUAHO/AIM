@@ -167,8 +167,6 @@ def _native_record_to_games(obj):
             continue
         data = _get(action, "data", default={}) or {}
         for account_id, seat in seat_by_account.items():
-            if account_id != "8475991":
-                continue
             hand = _get(data, f"tiles{seat}", default=[])
             if isinstance(hand, list) and len(hand) in (13, 14):
                 games.append({
