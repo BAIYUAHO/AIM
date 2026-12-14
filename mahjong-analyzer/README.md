@@ -4,7 +4,7 @@ Mobile-friendly GitHub Actions pipeline for analyzing Mahjong Soul replay export
 
 ## What this project currently supports
 - Import a ZIP containing JSON/JSONL files, or a single JSON/JSONL file.
-- Analyze normalized records containing the player's 13-tile starting hand.
+- Analyze normalized records or decoded Mahjong Soul replay JSON. For decoded replays, the adapter extracts only the first hand of each match.
 - Calculate standard / seven-pairs / thirteen-orphans shanten.
 - Calculate theoretical improving tile copies (not live-wall ukeire).
 - Compare daily starting-hand metrics and export CSV + Markdown reports.
@@ -35,10 +35,10 @@ The first adapter expects this structure:
 Tile notation: `1m..9m` = characters, `1p..9p` = circles, `1s..9s` = bamboo, `E/S/W/N` = winds, `P/F/C` = dragons.
 
 ## Run from a phone
-1. Open the repository on GitHub.
-2. Go to **Actions** → **Analyze uploaded replay data** → **Run workflow**.
-3. Before running, add your replay export under `mahjong-analyzer/input/` (for example `replays.zip`) using GitHub's mobile web interface.
-4. Download the `mahjong-analysis` artifact from the completed run.
+1. Open the repository on GitHub in your phone browser.
+2. Add your replay export under `mahjong-analyzer/input/` (for example `replays.zip`) using **Add file → Upload files**.
+3. Commit the upload. GitHub Actions starts automatically.
+4. Open **Actions**, select the latest **Analyze uploaded replay data** run, and download the `mahjong-analysis` artifact.
 
 ## Output
 - `games.csv`: one row per game.
