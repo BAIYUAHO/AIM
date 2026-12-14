@@ -33,10 +33,11 @@ jobs:
         shell: bash
         run: |
           FILE="${{ github.event.inputs.input_path }}"
-          if [ -z "$FILE" ]; then FILE="mahjong-analyzer/input/replays.zip"; fi
-          if [ ! -f "$FILE" ]; then
-            echo "Input file not found: $FILE"
-            echo "Upload a replay JSON/JSONL/ZIP file to mahjong-analyzer/input/."
+          if [ -z "$FILE" ]; then
+            FILE="$(find mahjong-analyzer/input -type f \\( -name '*.json' -o -name '*.jsonl' -o -name '*.zip' \\) | sort | head -n 1)"
+          fi
+          if [ -z "$FILE" ] || [ ! -f "$FILE" ]; then
+            echo "No replay JSON/JSONL/ZIP file found in mahjong-analyzer/input/."
             exit 1
           fi
           echo "path=$FILE" >> "$GITHUB_OUTPUT"
