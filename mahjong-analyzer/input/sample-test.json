@@ -1,0 +1,92 @@
+{
+  "head": {
+    "uuid": "TEST-ONLY-NOT-A-REAL-REPLAY",
+    "startTime": 1797210000,
+    "accounts": [
+      {
+        "accountId": 111111,
+        "seat": 0
+      },
+      {
+        "accountId": 222222,
+        "seat": 1
+      },
+      {
+        "accountId": 8475991,
+        "seat": 2
+      },
+      {
+        "accountId": 444444,
+        "seat": 3
+      }
+    ]
+  },
+  "details": [
+    {
+      "name": ".lq.RecordNewRound",
+      "data": {
+        "tiles0": [
+          "1m",
+          "2m",
+          "3m",
+          "4m",
+          "5m",
+          "6m",
+          "7m",
+          "8m",
+          "9m",
+          "1p",
+          "2p",
+          "3p",
+          "E"
+        ],
+        "tiles1": [
+          "1p",
+          "2p",
+          "3p",
+          "4p",
+          "5p",
+          "6p",
+          "7p",
+          "8p",
+          "9p",
+          "1s",
+          "2s",
+          "3s",
+          "S"
+        ],
+        "tiles2": [
+          "1m",
+          "2m",
+          "8m",
+          "8m",
+          "1p",
+          "2p",
+          "8p",
+          "9p",
+          "4s",
+          "9s",
+          "9s",
+          "E",
+          "S"
+        ],
+        "tiles3": [
+          "1s",
+          "2s",
+          "3s",
+          "4s",
+          "5s",
+          "6s",
+          "7s",
+          "8s",
+          "9s",
+          "1m",
+          "2m",
+          "3m",
+          "W",
+          "W"
+        ]
+      }
+    }
+  ]
+}
