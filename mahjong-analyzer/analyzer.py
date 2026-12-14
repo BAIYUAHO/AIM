@@ -179,6 +179,7 @@ def _native_record_to_games(obj):
                     }],
                 })
         break  # only the first hand of the match
+    return games
 
 def extract_games(obj):
     if isinstance(obj, list):
